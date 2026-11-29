@@ -7,14 +7,21 @@
 using namespace std;
 
 // ===============================================================
-// PHASE 1 - FOUNDATION: structs and enums
+// MODULE 1 - FOUNDATION: structs and enums
+// Structs are used to group related values together so they can be passed around
+// as one unit (for example a Clue carries a letter, its position and its row).
 // ===============================================================
 
-// Stores a single letter tile on the Scrabble board
+// Stores a single letter tile on the Scrabble board.
+// MODULE 11: the friend operators let us print, read and compare tiles easily.
 struct Tile
 {
     char tileLetter;
     bool filled;
+
+    friend ostream& operator<<(ostream& out, const Tile& tile);
+    friend istream& operator>>(istream& in, Tile& tile);
+    friend bool operator==(const Tile& first, const Tile& second);
 };
 
 // Tells us which of the two words (rows) a letter belongs to
@@ -30,6 +37,9 @@ struct Clue
     char clueLetter;
     int cluePosition;
     WordRow clueRow;
+
+    // MODULE 11: two clues are equal when letter, position and row are all the same
+    friend bool operator==(const Clue& first, const Clue& second);
 };
 
 // Stores information about each cottage location
@@ -40,6 +50,10 @@ struct Location
     int boardPosLoc;
     WordRow locRow;
     bool locSearchFlag;
+
+    // MODULE 11: friend stream operators for a location
+    friend ostream& operator<<(ostream& out, const Location& location);
+    friend istream& operator>>(istream& in, Location& location);
 };
 
 // Represents the current state of the game
@@ -63,10 +77,10 @@ enum class MenuChoice
 };
 
 // ===============================================================
-// EXCEPTIONS (written early, in Phase 2 - 4, because file reading, the board and the
-// rack need them. They belong to Module 7 / Phase 8 of the roadmap, where they get
-// polished later.)
-// Every error in the game is a GameException so main() can catch them all in one place.
+// MODULE 7 - EXCEPTIONS
+// Every error in the game is a GameException, so main() can catch them all in one place.
+// Each derived class describes one kind of problem, so the catch blocks in main() can
+// give a clear message for each of them.
 // ===============================================================
 class GameException
 {
@@ -86,7 +100,7 @@ public:
     FileException(string text);
 };
 
-// Thrown when a board position, rack position or menu index is out of range
+// Thrown when a board position, rack position or array index is out of range
 class InvalidPositionException : public GameException
 {
 public:
@@ -121,30 +135,276 @@ public:
     RackEmptyException(string text);
 };
 
+// Thrown when the word typed by the detective is not the correct word
+class InvalidWordException : public GameException
+{
+public:
+    InvalidWordException(string text);
+};
+
+// Thrown when the detective tries to solve a word that was already solved
+class WordSolvedException : public GameException
+{
+public:
+    WordSolvedException(string text);
+};
+
+// Thrown when someone who can't be accused (like the victim) is accused
+class InvalidAccusationException : public GameException
+{
+public:
+    InvalidAccusationException(string text);
+};
+
+// ===============================================================
+// MODULE 8 - TEMPLATES: DynamicArray<T>
+// A generic array that grows by itself. It is used by Cottage (DynamicArray<Location>),
+// Scrabble (DynamicArray<Tile>) and TileRack (DynamicArray<Tile> and DynamicArray<int>).
+// "count" is how many items are really stored and "capacity" is how many fit in the memory
+// we have allocated. Template code must be visible wherever it is used, so the full
+// definitions are in this header and not in heist.cpp.
+// ===============================================================
+template <typename T>
+class DynamicArray
+{
+private:
+    T* data;
+    int capacity;
+    int count;
+
+    void grow();
+
+public:
+    DynamicArray(int startCapacity = 4);
+    DynamicArray(const DynamicArray<T>& other);
+    DynamicArray<T>& operator=(const DynamicArray<T>& other);
+    ~DynamicArray();
+
+    void add(T item);
+    void insertAt(int index, T item);
+    void removeAt(int index);
+    void clear();
+
+    T& operator[](int index);
+    const T& operator[](int index) const;
+
+    int getCount() const;
+    int getCapacity() const;
+    bool isEmpty() const;
+};
+
+// A new array always gets space for at least one item. "()" after new[] sets every item to zero/empty.
+template <typename T>
+DynamicArray<T>::DynamicArray(int startCapacity)
+{
+    if(startCapacity < 1)
+    {
+        startCapacity = 1;
+    }
+
+    capacity = startCapacity;
+    count = 0;
+    data = new T[capacity]();
+}
+
+// Deep copy: the new array gets its own memory so changing one does not change the other
+template <typename T>
+DynamicArray<T>::DynamicArray(const DynamicArray<T>& other)
+{
+    capacity = other.capacity;
+    count = other.count;
+    data = new T[capacity]();
+
+    for(int i = 0; i < count; i++)
+    {
+        data[i] = other.data[i];
+    }
+}
+
+// Assignment makes the new memory first and only then frees the old one,
+// so the array is still valid if the allocation fails.
+template <typename T>
+DynamicArray<T>& DynamicArray<T>::operator=(const DynamicArray<T>& other)
+{
+    if(this != &other)
+    {
+        T* newData = new T[other.capacity]();
+
+        for(int i = 0; i < other.count; i++)
+        {
+            newData[i] = other.data[i];
+        }
+
+        delete[] data;
+
+        data = newData;
+        capacity = other.capacity;
+        count = other.count;
+    }
+
+    return *this;
+}
+
+template <typename T>
+DynamicArray<T>::~DynamicArray()
+{
+    delete[] data;
+}
+
+// Doubles the capacity and moves the old items into the bigger memory block
+template <typename T>
+void DynamicArray<T>::grow()
+{
+    int newCapacity = capacity * 2;
+    T* bigger = new T[newCapacity]();
+
+    for(int i = 0; i < count; i++)
+    {
+        bigger[i] = data[i];
+    }
+
+    delete[] data;
+
+    data = bigger;
+    capacity = newCapacity;
+}
+
+// Adds an item at the end, growing the array first if it is full
+template <typename T>
+void DynamicArray<T>::add(T item)
+{
+    if(count == capacity)
+    {
+        grow();
+    }
+
+    data[count] = item;
+    count++;
+}
+
+// Inserts an item at the given index and moves the later items one place to the right
+template <typename T>
+void DynamicArray<T>::insertAt(int index, T item)
+{
+    if(index < 0 || index > count)
+    {
+        throw InvalidPositionException("Cannot insert outside the array.");
+    }
+
+    if(count == capacity)
+    {
+        grow();
+    }
+
+    for(int i = count; i > index; i--)
+    {
+        data[i] = data[i - 1];
+    }
+
+    data[index] = item;
+    count++;
+}
+
+// Removes the item at the index and moves the later items one place to the left
+template <typename T>
+void DynamicArray<T>::removeAt(int index)
+{
+    if(index < 0 || index >= count)
+    {
+        throw InvalidPositionException("Cannot remove outside the array.");
+    }
+
+    for(int i = index; i < count - 1; i++)
+    {
+        data[i] = data[i + 1];
+    }
+
+    count--;
+}
+
+// The memory stays allocated, we only forget the stored items
+template <typename T>
+void DynamicArray<T>::clear()
+{
+    count = 0;
+}
+
+// Checked access: only the items that were really added can be reached
+template <typename T>
+T& DynamicArray<T>::operator[](int index)
+{
+    if(index < 0 || index >= count)
+    {
+        throw InvalidPositionException("Array index is out of range.");
+    }
+
+    return data[index];
+}
+
+template <typename T>
+const T& DynamicArray<T>::operator[](int index) const
+{
+    if(index < 0 || index >= count)
+    {
+        throw InvalidPositionException("Array index is out of range.");
+    }
+
+    return data[index];
+}
+
+template <typename T>
+int DynamicArray<T>::getCount() const
+{
+    return count;
+}
+
+template <typename T>
+int DynamicArray<T>::getCapacity() const
+{
+    return capacity;
+}
+
+template <typename T>
+bool DynamicArray<T>::isEmpty() const
+{
+    return count == 0;
+}
+
 // ===============================================================
 // Small helper functions that are used by many classes
 // ===============================================================
 
-// PHASE 2 - reading the text files
+// Reading the text files
 bool readDataLine(ifstream& file, string& line);
 string getField(string line, int fieldNumber);
+int countFields(string line);
 int textToNumber(string text);
+string numberToText(int number);
 string replaceUnderscores(string text);
+string trimSpaces(string text);
+string toUpperCase(string text);
+bool containsOnlyLetters(string text);
+string padRight(string text, int width);
+void checkHeading(string fileName, string headingLine, int expectedFields);
 void loadClueProfile(int column, string& role, string& word1, string& word2);
+void displayTextFile(string fileName);
 
-// PHASE 5 - keyboard input for the game menus
+// Keyboard input and screen helpers for the menus
 string getRowName(WordRow row);
 string readLine();
 int readNumber();
 bool askYesNo(string question);
 string readDetectiveName();
+void waitForEnter();
+void clearScreen();
 
-// PHASE 1 - main menu
+// Main menu
 void displayMainMenu();
 
 // ===============================================================
-// PHASE 1 - Cottage (dynamic array, deep copy)
-// Reading locations.txt and the clue/search functions were added in Phase 3 and 5.
+// MODULE 4 - Cottage
+// MODULE 10 - AGGREGATION: the Cottage holds a DynamicArray of Location structs.
+// The locations are separate objects the cottage only gathers together.
 // ===============================================================
 
 // The cottage holds the seven locations. Each one gives a letter for Word 1.
@@ -152,8 +412,11 @@ class Cottage
 {
 private:
     static const int TOTAL_LOCATIONS = 7;
-    Location* locations;
-    int totalLocations;
+
+    // ORIGINAL raw DMA version (kept as a comment because Module 8 asks us not to delete it):
+    // Location* locations;
+    // int totalLocations;
+    DynamicArray<Location> locations;
 
     void loadFromFile(int culpritColumn);
     void checkIndex(int index);
@@ -173,8 +436,11 @@ public:
 };
 
 // ===============================================================
-// PHASE 1 - Character hierarchy (abstract base, diamond inheritance for PA)
+// MODULE 3 - Character hierarchy (abstract base, diamond inheritance for PA)
 // ===============================================================
+
+// MODULE 9: Character is abstract. display() is pure virtual, so every derived class
+// must override it and the right version is chosen at run time (polymorphism).
 class Character
 {
 protected:
@@ -188,15 +454,24 @@ public:
     virtual void display() = 0;
     string getName();
     string getRole();
+    string getNationality();
     bool getCulprit();
     void setCulprit(bool culprit);
 
-    // PHASE 2 - added for the character manager (credibility rules and Word 2 letters).
     // These have a default version here and the classes that need them override them.
     virtual int getRequiredCredibility();
+    virtual bool isSuspect();
     virtual void setWord2Clue(char letter, int position);
     virtual Clue getClue();
     virtual ~Character();
+
+    // MODULE 11 - GameEngine is a friend class, so it can read the protected data directly.
+    friend class GameEngine;
+
+    // Stream operators are friends because they need the protected data. Character is abstract,
+    // so they work on a Character reference and any derived object can be passed to them.
+    friend ostream& operator<<(ostream& out, Character& character);
+    friend istream& operator>>(istream& in, Character& character);
 };
 
 class Victim : public Character
@@ -224,6 +499,7 @@ private:
 public:
     Suspect(string name, string role, string nationality, bool culprit);
     void display() override;
+    bool isSuspect() override;
     void setWord2Clue(char letter, int position) override;
     Clue getClue() override;
 };
@@ -231,7 +507,7 @@ public:
 class Detective : public Character
 {
 private:
-    // PHASE 5 - credibility and turns are tracked here during the game
+    // credibility and turns are tracked here during the game
     int credibility;
     int turns;
 
@@ -243,9 +519,13 @@ public:
     int getTurns();
     void reduceCredibility(int amount);
     void addTurn();
+
+    // Used by the singleton GameEngine to start a fresh case with the same Detective object
+    void startNewCase(string name, int startingCredibility);
 };
 
 // These groups separate the suspects according to their connection to the victim.
+// Virtual inheritance means the PA gets only ONE Suspect part (solves the diamond problem).
 class BusinessRelations : virtual public Suspect
 {
 public:
@@ -279,7 +559,7 @@ public:
 };
 
 // ===============================================================
-// PHASE 2 - CharacterManager
+// CharacterManager
 // ===============================================================
 
 // Reads characters.txt, creates all eight people and keeps track of who has been interviewed.
@@ -297,6 +577,7 @@ private:
 
     void loadCharacters();
     Character* createCharacter(string name, string role, string nationality);
+    void clearCharacters();
     void freeMemory();
     void checkIndex(int index);
 
@@ -310,33 +591,48 @@ public:
     CharacterManager();
     ~CharacterManager();
 
+    // Throws away the old people, picks a new random culprit and loads everybody again
+    void startNewCase();
+
     int getTotal();
     string getName(int index);
     string getRole(int index);
+    string getNationality(int index);
     bool isInterviewed(int index);
+    bool isSuspect(int index);
     int getRequiredCredibility(int index);
     Clue getClue(int index);
     Clue interview(int index);
+    bool accuse(int index);
     int getCulpritColumn();
     string getCulpritName();
     string getCulpritRole();
+    string getCulpritNationality();
     void displayMenu();
+    void displayCharacter(int index);
 };
 
 // ===============================================================
-// PHASE 3 - Scrabble board
+// MODULE 4 - Scrabble board
 // ===============================================================
 
 // The Scrabble board has two rows: 7 slots for Word 1 and 8 slots for Word 2.
 class Scrabble
 {
 private:
-    Tile** board;
+    // ORIGINAL raw DMA version (kept as a comment, see Module 8):
+    // Tile** board;
+    DynamicArray<Tile> board[2];
+
     string targetWord1;
     string targetWord2;
+    string culpritRole;
+    bool word1Solved;
+    bool word2Solved;
 
     int getRowNumber(WordRow row);
     int getRowLength(WordRow row);
+    void buildEmptyRows();
 
 public:
     static const int WORD1_LENGTH = 7;
@@ -349,22 +645,37 @@ public:
 
     void placeLetter(Clue clue);
     bool isRowComplete(WordRow row);
-    string getTargetWord(WordRow row);   // not used yet, it will be needed in Phase 6 (checking typed words)
+    int getFilledCount(WordRow row);
+    int getLength(WordRow row);
+    string getTargetWord(WordRow row);
+    string getCulpritRole();
+    bool isSolved(WordRow row);
+    void checkWord(WordRow row, string typedWord);
+    void displayRow(WordRow row, ostream& out = cout);
     void display();
+
+    // MODULE 11 - friend stream operators (they need the private board)
+    friend ostream& operator<<(ostream& out, Scrabble& scrabble);
+    friend istream& operator>>(istream& in, Scrabble& scrabble);
 };
 
 // ===============================================================
-// PHASE 4 - TileRack
+// MODULE 5 - TileRack
 // ===============================================================
 
 // A rack keeps the tiles the detective has collected, along with their board positions.
+// The tiles are kept in board order, so a complete rack reads like the word itself.
 class TileRack
 {
 private:
-    Tile* tiles;
-    int* positions;
+    // ORIGINAL raw DMA version (kept as a comment, see Module 8):
+    // Tile* tiles;
+    // int* positions;
+    // int capacity;
+    // int count;
+    DynamicArray<Tile> tiles;
+    DynamicArray<int> positions;
     int capacity;
-    int count;
 
 public:
     TileRack(int size);
@@ -374,18 +685,21 @@ public:
 
     void addTile(char letter, int position);
     void removeTile(int position);
-    int getCount();
-    bool isFull();
-    bool isEmpty();
-    void display();
+    int getCount() const;
+    bool isFull() const;
+    bool isEmpty() const;
+    string getText() const;
+    void display() const;
+
+    // MODULE 11 - joins two racks with a space tile between them, like "LOOTERS HERITAGE"
+    TileRack operator+(const TileRack& other) const;
 };
 
 // ===============================================================
-// PHASE 5 - Game mechanics (GameRules and GameEngine)
-// GameRules only loads the numbers for now. Showing the rules text is Phase 7.
+// MODULE 6 - GameRules, ScoreBoard
 // ===============================================================
 
-// Loads the numbers from rules.txt. If the file is missing we use the default values.
+// Loads the numbers from rules.txt. If the file is missing or broken we use the default values.
 class GameRules
 {
 private:
@@ -406,13 +720,39 @@ public:
     int getStartingCredibility();
     int getWrongTurnPenalty();
     int getWrongWordPenalty();
+    void displayRules();
 };
 
-// The engine owns every part of a running game (composition) and runs the turn loop.
-// It is a normal class for now. In Phase 8 it will become a Singleton.
+// Keeps the saved results of all finished games in leader/scoreBoard.txt.
+// The GameEngine only USES it (association), it does not own it.
+class ScoreBoard
+{
+private:
+    string fileName;
+
+    bool isValidRecord(string line);
+
+public:
+    ScoreBoard();
+    ScoreBoard(string file);
+
+    void displayAll();
+    void addRecord(string detectiveName, string result, int credibility, int turnsLeft, string culprit);
+    static string getTodayDate();
+};
+
+// ===============================================================
+// MODULE 12 - GameEngine (Singleton)
+// MODULE 10 - COMPOSITION: the engine owns the Detective, Cottage, Scrabble and the two
+// TileRacks. They are created with the engine and destroyed with it.
+// MODULE 10 - ASSOCIATION: the engine only points to the ScoreBoard, it does not own it.
+// ===============================================================
 class GameEngine
 {
 private:
+    // The one and only engine. It is created the first time getInstance() is called.
+    static GameEngine* instance;
+
     GameRules rules;
     CharacterManager characters;
     Detective detective;
@@ -420,19 +760,39 @@ private:
     Scrabble scrabble;
     TileRack word1Rack;
     TileRack word2Rack;
+    ScoreBoard* scoreBoard;
     GameState state;
+    bool culpritRevealed;
+
+    // The constructor is private so nobody can make a second engine.
+    // Copying is also blocked (these are declared but never written).
+    GameEngine();
+    GameEngine(const GameEngine& other);
+    GameEngine& operator=(const GameEngine& other);
 
     void showStatus();
     void showGameMenu();
     void visitLocation();
     void interviewPerson();
+    void formWord();
+    void attemptWord(WordRow row);
+    void revealCulprit();
+    void accuseSuspect();
     void collectClue(Clue clue);
     void showClueAgain(Clue clue);
     void wrongTurn(string reason);
     void checkGameOver();
+    void showResult();
+    void saveResult();
 
 public:
-    GameEngine(string detectiveName);
+    ~GameEngine();
+
+    static GameEngine& getInstance();
+    static void releaseInstance();
+
+    void setScoreBoard(ScoreBoard* board);
+    void startNewGame(string detectiveName);
     void run();
 };
 

@@ -2,12 +2,25 @@
 #include <cstdlib>
 #include <ctime>
 
-int main()
+// The driver file: it shows the main menu and starts the game through the GameEngine singleton.
+// Every exception that is thrown anywhere in the game ends up in the catch blocks here (Module 7).
+int main(int argc, char* argv[])
 {
     GameState gameState = GameState::Menu;
 
-    // rand() is used to pick the culprit, so we seed it once with the current time
-    srand((unsigned int)time(0));
+    // rand() is used to pick the culprit, so we seed it once with the current time.
+    // Optional: "heist 42" starts the game with seed 42, which repeats the same culprit (useful for testing).
+    unsigned int seed = (unsigned int)time(0);
+
+    if(argc > 1)
+    {
+        seed = (unsigned int)textToNumber(argv[1]);
+    }
+
+    srand(seed);
+
+    // The score board is owned here. The engine only gets a pointer to it (association).
+    ScoreBoard scoreBoard;
 
     cout << "Welcome to THE LOCKER HEIST!" << endl;
     cout << "A mysterious theft has taken place at a wealthy owner's cottage." << endl;
@@ -20,53 +33,94 @@ int main()
 
         MenuChoice choice = static_cast<MenuChoice>(input);
 
-        switch(choice)
+        try
         {
-            // PHASE 5 - starts the game through the GameEngine
-            case MenuChoice::NewGame:
+            switch(choice)
             {
-                // every error thrown anywhere in the game ends up here
-                try
+                // The Singleton gives the same engine every time, and startNewGame() resets it,
+                // so the player can choose New Game as many times as they like.
+                case MenuChoice::NewGame:
                 {
                     string detectiveName = readDetectiveName();
 
-                    GameEngine game(detectiveName);
+                    GameEngine& game = GameEngine::getInstance();
+                    game.setScoreBoard(&scoreBoard);
+                    game.startNewGame(detectiveName);
                     game.run();
+                    break;
                 }
-                catch(GameException& error)
+
+                case MenuChoice::LeaderScoreBoard:
+                    scoreBoard.displayAll();
+                    break;
+
+                case MenuChoice::About:
+                    displayTextFile("about.txt");
+                    break;
+
+                case MenuChoice::Rules:
                 {
-                    cout << endl << "Error: " << error.getMessage() << endl;
-                    cout << "The game could not continue. Returning to the main menu." << endl;
+                    GameRules rules;
+                    rules.displayRules();
+                    break;
                 }
 
-                break;
+                case MenuChoice::Exit:
+                    gameState = GameState::Exit;
+                    cout << endl << "Exiting Game..." << endl;
+                    break;
+
+                default:
+                    cout << endl << "Invalid choice!" << endl;
             }
-
-            // PHASE 7 - placeholder: will read and show leader/scoreBoard.txt
-            case MenuChoice::LeaderScoreBoard:
-                cout << endl << "Leaderboard is not available yet." << endl;
-                break;
-
-            // PHASE 7 - placeholder: will read and show about.txt
-            case MenuChoice::About:
-                cout << endl << "THE LOCKER HEIST is a detective mystery game." << endl;
-                break;
-
-            // PHASE 7 - placeholder: will read and show rules.txt
-            case MenuChoice::Rules:
-                cout << endl << "Game rules will be added soon." << endl;
-                break;
-
-            // PHASE 1 - done
-            case MenuChoice::Exit:
-                gameState = GameState::Exit;
-                cout << endl << "Exiting Game..." << endl;
-                break;
-
-            default:
-                cout << endl << "Invalid choice!" << endl;
+        }
+        catch(FileException& error)
+        {
+            cout << endl << "File error: " << error.getMessage() << endl;
+            cout << "Please check the data files and try again." << endl;
+        }
+        catch(InvalidPositionException& error)
+        {
+            cout << endl << "Invalid position: " << error.getMessage() << endl;
+        }
+        catch(SlotFilledException& error)
+        {
+            cout << endl << "Slot already filled: " << error.getMessage() << endl;
+        }
+        catch(WordCompleteException& error)
+        {
+            cout << endl << "Word already complete: " << error.getMessage() << endl;
+        }
+        catch(WordSolvedException& error)
+        {
+            cout << endl << "Word already solved: " << error.getMessage() << endl;
+        }
+        catch(InvalidWordException& error)
+        {
+            cout << endl << "Invalid word: " << error.getMessage() << endl;
+        }
+        catch(RackFullException& error)
+        {
+            cout << endl << "Rack full: " << error.getMessage() << endl;
+        }
+        catch(RackEmptyException& error)
+        {
+            cout << endl << "Rack empty: " << error.getMessage() << endl;
+        }
+        catch(InvalidAccusationException& error)
+        {
+            cout << endl << "Invalid accusation: " << error.getMessage() << endl;
+        }
+        catch(GameException& error)
+        {
+            // any other game error
+            cout << endl << "Error: " << error.getMessage() << endl;
         }
     }
 
+    // free the singleton before the program ends
+    GameEngine::releaseInstance();
+
+    system("pause");
     return 0;
 }

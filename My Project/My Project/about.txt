@@ -5,13 +5,13 @@
 ================================================
 
 Developed By:
-[Student 1 Name] | [25F-XXXX]
-[Student 2 Name] | [25F-XXXX]
+[Haris Ahmed Khan] | [25F-0101]
+[Saad] | [25F-0009]
 
 Course: CL1004 - Object Oriented Programming
-Section: CS/SE - 3A / D
+Section: SE-3A
 Semester: Fall 2026
-Lab Instructor: [Instructor Name]
+Lab Instructor: [Mozeb Ahmed Khan]
 
 
 ------------- ABOUT THE GAME -------------

@@ -1,4 +1,6 @@
 
 Detective|Result|Credibility|Turns_Left|Culprit|Date
-Agent_007|LOSE|0|05|Servant|11-10-26
-Insp.Jamshaid|WIN|35|07|Partner_2|10-10-26
+SAAD|LOSE|0|05|Servant|11-10-26
+Haris_Khan|WIN|35|07|Partner_2|10-10-26
+Raja_Nawaz|WIN|95|06|Guard|29-11-26
+Zaryab_Ahsan|WIN|100|07|Servant|29-11-26

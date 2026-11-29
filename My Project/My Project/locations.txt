@@ -1,5 +1,5 @@
 
-Place|W1Pos|Cook|Guard|Servant|P1|P2|PA|Child
+Place|W1Pos|Cook|Guard|Servant|Partner_1|Partner_2|PA|Child
 Bedroom_1|1|A|G|L|T|M|P|R
 Bedroom_2|2|L|E|O|R|I|H|E
 Study_Room|3|F|R|O|I|K|A|N
