@@ -11,8 +11,8 @@ The Locker Heist is a single-player, menu-driven, console detective game written
 
 | Name | Roll Number | 
 |------|-------------|
-| Haris | 25F-0101 | 
-| Saad | 25F-0009 | 
+| Haris Ahmed Khan| 25F-0101 | 
+| Saad Abdullah| 25F-0009 | 
 
 ## Features
 
