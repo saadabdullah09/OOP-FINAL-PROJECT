@@ -1,7 +1,7 @@
 # THE LOCKER HEIST
 
 **A Detective Game backed by Principles of OOP**
-CL1004 - Object Oriented Programming, Fall 2026, FAST-NUCES Faisalabad-Chiniot Campus (Section CS/SE 3-A/D)
+CL1004 - Object Oriented Programming, Fall 2026, FAST-NUCES Faisalabad-Chiniot Campus SE 3-A
 
 ## Introduction
 
@@ -11,8 +11,8 @@ The Locker Heist is a single-player, menu-driven, console detective game written
 
 | Name | Roll Number | 
 |------|-------------|
-| [Haris] | [25F-0101] | 
-| [Saad] | [25F-0009] | 
+| Haris | 25F-0101 | 
+| Saad | 25F-0009 | 
 
 ## Features
 
